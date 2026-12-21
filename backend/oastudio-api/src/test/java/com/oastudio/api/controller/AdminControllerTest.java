@@ -8,6 +8,7 @@ import com.oastudio.api.dto.request.CreateAdminRequest;
 import com.oastudio.api.dto.request.ResetPasswordRequest;
 import com.oastudio.api.dto.response.AdminResponse;
 import com.oastudio.api.exception.OperationNotAllowedException;
+import com.oastudio.api.entity.Admin;
 import com.oastudio.api.repository.AdminRepository;
 import com.oastudio.api.service.AdminService;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -127,10 +129,15 @@ class AdminControllerTest {
     }
 
     private static Jwt bearer(String username, String... roles) {
+        return bearer(username, 0L, roles);
+    }
+
+    private static Jwt bearer(String username, long passwordVersion, String... roles) {
         return Jwt.withTokenValue("token")
                 .header("alg", "RS256")
                 .subject(username)
                 .claim("roles", List.of(roles))
+                .claim("pwv", passwordVersion)
                 .issuedAt(Instant.now())
                 .expiresAt(Instant.now().plusSeconds(900))
                 .build();
@@ -139,7 +146,7 @@ class AdminControllerTest {
     @Test
     void tokenOfExistingSuperAdminIsAccepted() throws Exception {
         when(jwtDecoder.decode("token")).thenReturn(bearer("main", "ROLE_ADMIN", "ROLE_SUPER_ADMIN"));
-        when(adminRepository.existsByUsername("main")).thenReturn(true);
+        when(adminRepository.findByUsername("main")).thenReturn(Optional.of(new Admin()));
 
         mockMvc.perform(get("/api/admin/admins").header("Authorization", "Bearer token"))
                 .andExpect(status().isOk());
@@ -148,10 +155,47 @@ class AdminControllerTest {
     @Test
     void tokenOfRemovedAdminIsRejected() throws Exception {
         when(jwtDecoder.decode("token")).thenReturn(bearer("helper", "ROLE_ADMIN"));
-        when(adminRepository.existsByUsername("helper")).thenReturn(false);
+        when(adminRepository.findByUsername("helper")).thenReturn(Optional.empty());
 
         mockMvc.perform(get("/api/admin/categories").header("Authorization", "Bearer token"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void tokenOfEarlierAccountWithSameUsernameIsRejected() throws Exception {
+        // The old account never changed its password (pwv 0); the re-created one has a fresh version
+        when(jwtDecoder.decode("token")).thenReturn(bearer("helper", "ROLE_ADMIN"));
+        Admin recreated = new Admin();
+        recreated.setPasswordChangedAt(Instant.now());
+        when(adminRepository.findByUsername("helper")).thenReturn(Optional.of(recreated));
+
+        mockMvc.perform(get("/api/admin/categories").header("Authorization", "Bearer token"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void tokenIssuedBeforePasswordChangeIsRejected() throws Exception {
+        Admin admin = new Admin();
+        Instant before = Instant.now();
+        // Changed in the same second the token was issued: still rejected, the version differs
+        admin.setPasswordChangedAt(before.plusMillis(1));
+        when(jwtDecoder.decode("token")).thenReturn(bearer("helper", before.toEpochMilli(), "ROLE_ADMIN"));
+        when(adminRepository.findByUsername("helper")).thenReturn(Optional.of(admin));
+
+        mockMvc.perform(get("/api/admin/categories").header("Authorization", "Bearer token"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void tokenIssuedAfterPasswordChangeIsAccepted() throws Exception {
+        Admin admin = new Admin();
+        admin.setPasswordChangedAt(Instant.now().minusSeconds(60));
+        when(jwtDecoder.decode("token")).thenReturn(
+                bearer("main", admin.passwordVersion(), "ROLE_ADMIN", "ROLE_SUPER_ADMIN"));
+        when(adminRepository.findByUsername("main")).thenReturn(Optional.of(admin));
+
+        mockMvc.perform(get("/api/admin/admins").header("Authorization", "Bearer token"))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -192,7 +236,7 @@ class AdminControllerTest {
                 .andExpect(status().isNoContent());
 
         verify(adminService).changeOwnPassword(
-                eq("helper"), eq(new ChangePasswordRequest("OldSecret1", "NewSecret1")));
+                eq("helper"), any(), eq(new ChangePasswordRequest("OldSecret1", "NewSecret1")));
     }
 
     @Test

@@ -100,7 +100,7 @@ export default function Messages() {
               <div>
                 <h2 id="message-subject" className="headline-md mb-2">{open.subject || 'No subject'}</h2>
                 <p className="text-sm text-ink/60">
-                  {open.senderName} · <a href={`mailto:${open.senderEmail}`} className="hover:text-bronze">{open.senderEmail}</a>
+                  {open.senderName} · <a href={`mailto:${encodeURIComponent(open.senderEmail)}`} className="hover:text-bronze">{open.senderEmail}</a>
                   {open.senderPhone && <> · <a href={`tel:${open.senderPhone.replace(/[^+0-9]/g, '')}`} className="hover:text-bronze">{open.senderPhone}</a></>}
                 </p>
                 {open.projectType && <p className="label-caps mt-2 text-ink/50">{open.projectType}</p>}
@@ -111,7 +111,7 @@ export default function Messages() {
             <p className="whitespace-pre-wrap leading-7 text-ink/80">{open.message}</p>
             <div className="mt-10 flex flex-wrap gap-6 border-t border-stone/10 pt-6">
               <a
-                href={`mailto:${open.senderEmail}?subject=${encodeURIComponent('Re: ' + (open.subject || 'Your inquiry'))}`}
+                href={`mailto:${encodeURIComponent(open.senderEmail)}?subject=${encodeURIComponent('Re: ' + (open.subject || 'Your inquiry'))}`}
                 className="label-caps border border-transparent bg-paper px-6 py-3 text-void press hover:border-bronze hover:bg-void hover:text-bronze"
               >
                 Reply by email

@@ -1,6 +1,7 @@
 
 package com.oastudio.api.config;
 
+import com.oastudio.api.entity.Admin;
 import com.oastudio.api.repository.AdminRepository;
 import com.oastudio.api.security.JsonSecurityErrorHandler;
 import org.springframework.beans.factory.annotation.Value;
@@ -143,10 +144,14 @@ public class SecurityConfig {
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(authoritiesConverter);
 
-        // Reject tokens of removed admins immediately instead of waiting for expiry.
+        // Reject tokens of removed admins, and tokens issued before the last password change or reset
+        // (or for an earlier account with the same username), immediately instead of waiting for expiry.
         return jwt -> {
-            if (!adminRepository.existsByUsername(jwt.getSubject())) {
-                throw new InvalidBearerTokenException("Administrator no longer exists");
+            Admin admin = adminRepository.findByUsername(jwt.getSubject())
+                    .orElseThrow(() -> new InvalidBearerTokenException("Administrator no longer exists"));
+            // Exact match on the password version: no same-second window, unlike an iat comparison.
+            if (!(jwt.getClaim("pwv") instanceof Number pwv) || pwv.longValue() != admin.passwordVersion()) {
+                throw new InvalidBearerTokenException("Token issued before the last password change");
             }
             return converter.convert(jwt);
         };

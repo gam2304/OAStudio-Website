@@ -1,0 +1,31 @@
+# Render Blueprint for the OAStudio API (Dashboard > New > Blueprint).
+# Values marked sync: false are asked for once in the dashboard and never stored in git.
+# Also add two Secret Files to the service: jwt-private.pem and jwt-public.pem (served at /etc/secrets/).
+services:
+  - type: web
+    name: oastudio-api
+    runtime: docker
+    region: frankfurt
+    plan: free
+    dockerContext: ./backend/oastudio-api
+    dockerfilePath: ./backend/oastudio-api/Dockerfile
+    healthCheckPath: /api/public/categories
+    envVars:
+      - key: DB_URL
+        sync: false # jdbc:postgresql://<session-pooler-host>:5432/postgres?sslmode=require
+      - key: DB_USERNAME
+        sync: false # postgres.<project-ref>
+      - key: DB_PASSWORD
+        sync: false
+      - key: FRONTEND_ORIGIN
+        sync: false # https://<your-site>.vercel.app (comma-separate several)
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: JWT_PRIVATE_KEY_LOCATION
+        value: file:/etc/secrets/jwt-private.pem
+      - key: JWT_PUBLIC_KEY_LOCATION
+        value: file:/etc/secrets/jwt-public.pem

@@ -11,6 +11,7 @@ import com.oastudio.api.exception.DuplicateResourceException;
 import com.oastudio.api.exception.OperationNotAllowedException;
 import com.oastudio.api.exception.ResourceNotFoundException;
 import com.oastudio.api.repository.AdminRepository;
+import com.oastudio.api.security.LoginAttemptService;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 
 @Service
@@ -33,6 +35,7 @@ AdminServiceImpl implements AdminService {
 
     private final AdminRepository adminRepository;
     private final PasswordEncoder passwordEncoder;
+    private final LoginAttemptService loginAttemptService;
 
     @Override
     @Transactional(readOnly = true)
@@ -69,6 +72,8 @@ AdminServiceImpl implements AdminService {
         admin.setPasswordHash(passwordEncoder.encode(request.password()));
         // Only regular admins can be created; there is a single main admin.
         admin.setRole(UserRole.ADMIN);
+        // New password version: a token left from an earlier account with this username no longer matches.
+        admin.setPasswordChangedAt(Instant.now());
 
         Admin saved = adminRepository.save(admin);
         log.info("admin_created id={} username={}", saved.getId(), saved.getUsername());
@@ -93,15 +98,18 @@ AdminServiceImpl implements AdminService {
     }
 
     @Override
-    public void changeOwnPassword(String username, ChangePasswordRequest request) {
+    public void changeOwnPassword(String username, String clientIp, ChangePasswordRequest request) {
 
         Admin admin = adminRepository.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Administrator not found: " + username));
 
+        // Same lockout as login, so a stolen token cannot be used to guess the current password
+        loginAttemptService.acquire(clientIp, username);
         if (!passwordEncoder.matches(request.currentPassword(), admin.getPasswordHash())) {
             throw new InvalidRequestException("Current password is incorrect");
         }
+        loginAttemptService.recordSuccess(clientIp, username);
 
         if (request.currentPassword().equals(request.newPassword())) {
             throw new InvalidRequestException(
@@ -109,6 +117,7 @@ AdminServiceImpl implements AdminService {
         }
 
         admin.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        admin.setPasswordChangedAt(Instant.now());
         adminRepository.save(admin);
         log.info("admin_password_changed id={}", admin.getId());
     }
@@ -127,6 +136,7 @@ AdminServiceImpl implements AdminService {
         }
 
         admin.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        admin.setPasswordChangedAt(Instant.now());
         adminRepository.save(admin);
         log.info("admin_password_reset id={}", admin.getId());
     }

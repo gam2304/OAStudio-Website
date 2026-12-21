@@ -33,7 +33,7 @@ public class JsonSecurityErrorHandler implements AuthenticationEntryPoint, Acces
     }
 
     // Messages are fixed strings, so no JSON escaping is needed.
-    private static void write(HttpServletResponse response, HttpStatus status, String message)
+    static void write(HttpServletResponse response, HttpStatus status, String message)
             throws IOException {
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);

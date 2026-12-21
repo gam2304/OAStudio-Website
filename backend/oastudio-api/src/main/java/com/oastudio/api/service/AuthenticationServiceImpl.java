@@ -2,15 +2,16 @@ package com.oastudio.api.service;
 
 import com.oastudio.api.dto.request.AdminRequest;
 import com.oastudio.api.dto.response.AuthResponse;
+import com.oastudio.api.repository.AdminRepository;
 import com.oastudio.api.security.LoginAttemptService;
 
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
@@ -29,6 +30,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     private final AuthenticationManager authenticationManager;
     private final JwtEncoder jwtEncoder;
     private final LoginAttemptService loginAttemptService;
+    private final AdminRepository adminRepository;
 
     @Value("${app.security.jwt.issuer}")
     private String issuer;
@@ -37,25 +39,24 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     private long accessTokenExpiration;
 
     @Override
-    public AuthResponse login(AdminRequest request) {
+    public AuthResponse login(AdminRequest request, String clientIp) {
 
-        loginAttemptService.checkNotLocked(request.username());
+        // Counts this attempt as a failure up front, so concurrent guesses cannot all pass the lock check
+        loginAttemptService.acquire(clientIp, request.username());
 
         // Authenticate administrator credentials
-        Authentication authentication;
-        try {
-            authentication = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(
-                            request.username(),
-                            request.password()
-                    )
-            );
-        } catch (AuthenticationException exception) {
-            loginAttemptService.recordFailure(request.username());
-            throw exception;
-        }
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(
+                        request.username(),
+                        request.password()
+                )
+        );
 
-        loginAttemptService.recordSuccess(request.username());
+        loginAttemptService.recordSuccess(clientIp, request.username());
+
+        long passwordVersion = adminRepository.findByUsername(authentication.getName())
+                .orElseThrow(() -> new BadCredentialsException("Bad credentials"))
+                .passwordVersion();
 
         // Define token timestamps
         Instant now = Instant.now();
@@ -74,6 +75,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 .expiresAt(expiration)
                 .subject(authentication.getName())
                 .claim("roles", roles)
+                .claim("pwv", passwordVersion)
                 .build();
 
         // Sign the JWT using RSA

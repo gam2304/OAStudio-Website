@@ -11,5 +11,17 @@ target/
 /backend/oastudio-api/keys/jwt-public.pem
 /backend/oastudio-api/keys/jwt-private.pem
 
+# Secrets anywhere in the repo: keys, certificates, keystores
+**/keys/
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# Local Claude Code settings (may hold tokens or local paths)
+.claude/settings.local.json*
+
 # Postman environment with real local credentials
 postman/environments/*Local.environment.yaml

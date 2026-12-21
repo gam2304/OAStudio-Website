@@ -14,5 +14,6 @@ export function validateContact(f: ContactMessageRequest, msg = en.contact.error
   if (f.senderPhone.trim() && !/^[+0-9 ().-]{6,30}$/.test(f.senderPhone.trim())) e.senderPhone = msg.phoneInvalid
   if (f.subject.length > 255) e.subject = msg.subjectLong
   if (!f.message.trim()) e.message = msg.messageRequired
+  else if (f.message.length > 5000) e.message = msg.messageLong
   return e
 }

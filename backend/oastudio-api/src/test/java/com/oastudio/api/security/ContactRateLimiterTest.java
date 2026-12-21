@@ -51,4 +51,13 @@ class ContactRateLimiterTest {
         now = now.plus(Duration.ofHours(14)); // next calendar day, but within 24 hours
         assertThatThrownBy(() -> limiter.acquire("1.1.1.1")).isInstanceOf(TooManyMessagesException.class);
     }
+
+    @Test
+    void ipv6AddressesInOneSlash64ShareTheLimit() {
+        for (int i = 0; i < ContactRateLimiter.MAX_MESSAGES; i++) {
+            limiter.acquire("2001:db8:1:2::" + (i + 1));
+        }
+        assertThatThrownBy(() -> limiter.acquire("2001:db8:1:2:abcd::1")).isInstanceOf(TooManyMessagesException.class);
+        assertThatCode(() -> limiter.acquire("2001:db8:1:3::1")).doesNotThrowAnyException();
+    }
 }

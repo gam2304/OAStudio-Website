@@ -2,6 +2,7 @@ package com.oastudio.api.controller;
 
 import com.oastudio.api.dto.request.ChangePasswordRequest;
 import com.oastudio.api.service.AdminService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -20,8 +21,9 @@ public class AccountController {
     @PutMapping("/password")
     public ResponseEntity<Void> changePassword(
             @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody ChangePasswordRequest request) {
-        adminService.changeOwnPassword(jwt.getSubject(), request);
+            @Valid @RequestBody ChangePasswordRequest request,
+            HttpServletRequest httpRequest) {
+        adminService.changeOwnPassword(jwt.getSubject(), httpRequest.getRemoteAddr(), request);
         return ResponseEntity.noContent().build();
     }
 }
