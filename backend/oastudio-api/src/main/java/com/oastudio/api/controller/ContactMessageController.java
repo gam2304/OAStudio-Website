@@ -8,6 +8,7 @@ import com.oastudio.api.dto.request.ContactMessageRequest;
 import com.oastudio.api.dto.response.ContactMessageResponse;
 import com.oastudio.api.enums.MessageStatus;
 import com.oastudio.api.service.ContactMessageService;
+import com.oastudio.api.service.ContactNotifier;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,6 +23,7 @@ public class ContactMessageController {
 
     private final ContactMessageService contactMessageService;
     private final ContactRateLimiter contactRateLimiter;
+    private final ContactNotifier contactNotifier;
 
     // PUBLIC: Submit a contact message
     @PostMapping("/api/contact-messages")
@@ -31,8 +33,9 @@ public class ContactMessageController {
 
         // Remote address of the TCP connection; behind a reverse proxy, enable server.forward-headers-strategy
         contactRateLimiter.acquire(httpRequest.getRemoteAddr());
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(contactMessageService.createMessage(request));
+        ContactMessageResponse saved = contactMessageService.createMessage(request);
+        contactNotifier.notifyStudio(saved);
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
     // ADMIN: Get all messages

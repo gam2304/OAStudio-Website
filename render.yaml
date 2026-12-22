@@ -25,6 +25,10 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: CONTACT_EMAIL_TO
+        sync: false # inbox that receives contact messages
       - key: JWT_PRIVATE_KEY_LOCATION
         value: file:/etc/secrets/jwt-private.pem
       - key: JWT_PUBLIC_KEY_LOCATION
