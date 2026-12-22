@@ -31,4 +31,4 @@ build/
 
 ### VS Code ###
 .vscode/
-/backend/oastudio-api/keys/
+/keys/

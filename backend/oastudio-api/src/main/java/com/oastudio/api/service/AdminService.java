@@ -15,7 +15,7 @@ public interface AdminService {
 
     void deleteAdmin(Long id);
 
-    void changeOwnPassword(String username, ChangePasswordRequest request);
+    void changeOwnPassword(String username, String clientIp, ChangePasswordRequest request);
 
     void resetPassword(Long id, ResetPasswordRequest request);
 }

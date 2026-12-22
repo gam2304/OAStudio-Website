@@ -11,6 +11,8 @@ import com.oastudio.api.exception.DuplicateResourceException;
 import com.oastudio.api.exception.OperationNotAllowedException;
 import com.oastudio.api.exception.ResourceNotFoundException;
 import com.oastudio.api.repository.AdminRepository;
+import com.oastudio.api.security.LoginAttemptService;
+import com.oastudio.api.exception.LoginLockedException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -32,6 +34,7 @@ class AdminServiceImplTest {
 
     @Mock AdminRepository adminRepository;
     @Mock PasswordEncoder passwordEncoder;
+    @Mock LoginAttemptService loginAttemptService;
     @InjectMocks AdminServiceImpl adminService;
 
     private static Admin admin(Long id, String username, UserRole role) {
@@ -74,6 +77,8 @@ class AdminServiceImplTest {
         verify(adminRepository).save(saved.capture());
         assertThat(saved.getValue().getPasswordHash()).isEqualTo("encoded");
         assertThat(saved.getValue().getRole()).isEqualTo(UserRole.ADMIN);
+        // A fresh password version, so tokens of an earlier account with this username are rejected
+        assertThat(saved.getValue().getPasswordChangedAt()).isNotNull();
         assertThat(result.id()).isEqualTo(5L);
         assertThat(result.role()).isEqualTo("ADMIN");
     }
@@ -136,7 +141,7 @@ class AdminServiceImplTest {
         when(passwordEncoder.matches("OldSecret1", "hash")).thenReturn(true);
         when(passwordEncoder.encode("NewSecret1")).thenReturn("newhash");
 
-        adminService.changeOwnPassword("helper", new ChangePasswordRequest("OldSecret1", "NewSecret1"));
+        adminService.changeOwnPassword("helper", "1.1.1.1", new ChangePasswordRequest("OldSecret1", "NewSecret1"));
 
         assertThat(me.getPasswordHash()).isEqualTo("newhash");
         verify(adminRepository).save(me);
@@ -148,10 +153,23 @@ class AdminServiceImplTest {
         when(passwordEncoder.matches("wrong", "hash")).thenReturn(false);
 
         assertThatThrownBy(() -> adminService.changeOwnPassword(
-                "helper", new ChangePasswordRequest("wrong", "NewSecret1")))
+                "helper", "1.1.1.1", new ChangePasswordRequest("wrong", "NewSecret1")))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessage("Current password is incorrect");
         verify(adminRepository, never()).save(any());
+        verify(loginAttemptService).acquire("1.1.1.1", "helper");
+        verify(loginAttemptService, never()).recordSuccess(any(), any());
+    }
+
+    @Test
+    void changeOwnPasswordRefusedWhileLocked() {
+        when(adminRepository.findByUsername("helper")).thenReturn(Optional.of(admin(2L, "helper", UserRole.ADMIN)));
+        doThrow(new LoginLockedException()).when(loginAttemptService).acquire("1.1.1.1", "helper");
+
+        assertThatThrownBy(() -> adminService.changeOwnPassword(
+                "helper", "1.1.1.1", new ChangePasswordRequest("guess", "NewSecret1")))
+                .isInstanceOf(LoginLockedException.class);
+        verifyNoInteractions(passwordEncoder);
     }
 
     @Test
@@ -160,7 +178,7 @@ class AdminServiceImplTest {
         when(passwordEncoder.matches("Same12345", "hash")).thenReturn(true);
 
         assertThatThrownBy(() -> adminService.changeOwnPassword(
-                "helper", new ChangePasswordRequest("Same12345", "Same12345")))
+                "helper", "1.1.1.1", new ChangePasswordRequest("Same12345", "Same12345")))
                 .isInstanceOf(InvalidRequestException.class);
         verify(adminRepository, never()).save(any());
     }

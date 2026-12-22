@@ -163,6 +163,7 @@ export const en = {
       phoneInvalid: 'Enter a valid phone number.',
       subjectLong: 'Subject must be 255 characters or fewer.',
       messageRequired: 'Message is required.',
+      messageLong: 'Message must be 5000 characters or fewer.',
     },
   },
   notFound: {
@@ -331,6 +332,7 @@ export const fr: Dictionary = {
       phoneInvalid: 'Saisissez un numéro de téléphone valide.',
       subjectLong: 'L’objet doit contenir 255 caractères au maximum.',
       messageRequired: 'Le message est obligatoire.',
+      messageLong: 'Le message doit contenir 5000 caractères au maximum.',
     },
   },
   notFound: {

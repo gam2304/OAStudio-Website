@@ -62,7 +62,7 @@ class ApiSecurityTest {
 
     @Test
     void badLoginUsesStandardErrorBody() throws Exception {
-        when(authenticationService.login(any())).thenThrow(new BadCredentialsException("bad"));
+        when(authenticationService.login(any(), any())).thenThrow(new BadCredentialsException("bad"));
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON).content(LOGIN_BODY))
@@ -73,7 +73,7 @@ class ApiSecurityTest {
 
     @Test
     void lockedLoginGives429() throws Exception {
-        when(authenticationService.login(any())).thenThrow(new LoginLockedException());
+        when(authenticationService.login(any(), any())).thenThrow(new LoginLockedException());
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON).content(LOGIN_BODY))

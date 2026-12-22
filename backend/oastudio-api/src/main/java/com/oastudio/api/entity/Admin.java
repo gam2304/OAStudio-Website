@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.NoArgsConstructor;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 @Entity
@@ -37,4 +38,12 @@ public class Admin {
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+
+    // Tokens carry passwordVersion() as their "pwv" claim; a token whose pwv no longer matches is rejected (see SecurityConfig)
+    @Column(name = "password_changed_at")
+    private Instant passwordChangedAt;
+
+    public long passwordVersion() {
+        return passwordChangedAt == null ? 0L : passwordChangedAt.toEpochMilli();
+    }
 }

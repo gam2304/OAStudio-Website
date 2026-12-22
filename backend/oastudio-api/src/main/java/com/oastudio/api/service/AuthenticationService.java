@@ -5,5 +5,5 @@ import com.oastudio.api.dto.response.AuthResponse;
 
 public interface AuthenticationService {
 
-    AuthResponse login(AdminRequest request);
+    AuthResponse login(AdminRequest request, String clientIp);
 }

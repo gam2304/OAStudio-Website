@@ -2,7 +2,8 @@ import axios from 'axios'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { changeOwnPassword } from '../../services/adminApi'
-import { api, errorMessage } from '../../services/api'
+import { api, errorMessage, SESSION_EXPIRED_EVENT } from '../../services/api'
+import { clearSession } from '../../services/session'
 
 // Read-only calls, so checking them changes nothing
 const PROBES = [
@@ -63,7 +64,7 @@ function ChangePassword() {
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [status, setStatus] = useState<'idle' | 'saving' | 'error'>('idle')
   const [message, setMessage] = useState('')
 
   async function onSubmit(e: FormEvent) {
@@ -73,10 +74,9 @@ function ChangePassword() {
     setStatus('saving')
     try {
       await changeOwnPassword(current, next)
-      setCurrent('')
-      setNext('')
-      setConfirm('')
-      setStatus('saved')
+      // The server now rejects tokens issued before the change, this one included: sign in again
+      clearSession()
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
     } catch (err) {
       fail(errorMessage(err, 'Password could not be changed.'))
     }
@@ -103,7 +103,6 @@ function ChangePassword() {
         {field('new-password', 'New password', next, setNext, 'new-password')}
         {field('confirm-password', 'Confirm new password', confirm, setConfirm, 'new-password')}
         <div aria-live="polite">
-          {status === 'saved' && <p className="text-sm text-gold">Password changed.</p>}
           {status === 'error' && <p role="alert" className="text-sm text-error">{message}</p>}
         </div>
         <button

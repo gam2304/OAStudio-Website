@@ -13,6 +13,7 @@ test('bad email', () => assert.ok(validateContact({ ...ok, senderEmail: 'ada@' }
 test('length limits', () => {
   assert.ok(validateContact({ ...ok, senderName: 'a'.repeat(151) }).senderName)
   assert.ok(validateContact({ ...ok, subject: 'a'.repeat(256) }).subject)
+  assert.ok(validateContact({ ...ok, message: 'a'.repeat(5001) }).message)
 })
 test('phone is optional but must look like a number', () => {
   assert.equal(validateContact({ ...ok, senderPhone: '+216 52 685 812' }).senderPhone, undefined)
