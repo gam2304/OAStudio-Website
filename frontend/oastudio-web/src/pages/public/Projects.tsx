@@ -1,11 +1,12 @@
 import { ArrowLeft, ArrowRight, Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Reveal } from '../../components/common/Reveal'
 import { ErrorState, Loading } from '../../components/common/Status'
 import { ProjectCard } from '../../components/public/ProjectCard'
 import { useApi } from '../../hooks/useApi'
 import { useLang } from '../../i18n/LanguageContext'
+import { readProjectPage, saveProjectPage } from '../../services/publicCache'
 import { getCategories, getProjects } from '../../services/publicApi'
 
 // Each row of two shares an aspect ratio, so the grid reads newest-first left to right with no gaps
@@ -32,9 +33,21 @@ export default function Projects() {
     )
   }, [projects.data, active, query])
 
-  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE))
+  // Until the API responds, show this page as it was on the last visit
+  const unfiltered = !active && !query.trim()
+  const cached = useMemo(
+    () => (!projects.data && unfiltered ? readProjectPage(requestedPage) : null),
+    [projects.data, unfiltered, requestedPage],
+  )
+
+  const pageCount = cached?.pageCount ?? Math.max(1, Math.ceil(visible.length / PAGE_SIZE))
   const page = Math.min(Math.max(1, requestedPage), pageCount)
-  const pageItems = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const pageItems = cached?.items ?? visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+
+  useEffect(() => {
+    if (!projects.data || !unfiltered) return
+    saveProjectPage(page, { items: projects.data.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), pageCount })
+  }, [projects.data, unfiltered, page, pageCount])
 
   // Changing the filter or search starts again from page 1
   const setCategory = (slug: string) => setParams(slug ? { category: slug } : {}, { replace: true })
@@ -102,7 +115,7 @@ export default function Projects() {
         </div>
       </header>
 
-      {projects.loading && <Loading label={t.projects.loading} />}
+      {projects.loading && !cached && <Loading label={t.projects.loading} />}
       {!!projects.error && <ErrorState error={projects.error} fallback={t.status.error} />}
       {projects.data && !visible.length && (
         <p className="py-24 text-center text-ink/50">{t.projects.none}</p>

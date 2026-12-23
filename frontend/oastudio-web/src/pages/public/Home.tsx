@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion'
 import { ArrowRight } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Reveal } from '../../components/common/Reveal'
 import { ErrorState, Loading } from '../../components/common/Status'
@@ -11,6 +11,7 @@ import { useApi } from '../../hooks/useApi'
 import { useHomeContent } from '../../hooks/useHomeContent'
 import { useLang } from '../../i18n/LanguageContext'
 import { getProjects } from '../../services/publicApi'
+import { readFeatured, saveFeatured } from '../../services/publicCache'
 
 // Section order, visibility, texts, images and selected projects all come from the admin (Atelier control → Home page)
 export default function Home() {
@@ -100,11 +101,18 @@ const featuredLayout = (i: number) =>
 function Featured({ c }: { c: HomeContent['featured'] }) {
   const { t, lang } = useLang()
   const { data: projects, error, loading } = useApi(getProjects)
-  const all = projects ?? []
+  const [cached] = useState(readFeatured)
   // Admin's picks in their order (unpublished or deleted ones simply drop out); otherwise the three newest
-  const featured = c.projectIds.length
-    ? c.projectIds.map((id) => all.find((p) => p.id === id)).filter((p) => p !== undefined)
-    : all.slice(0, 3)
+  const featured = useMemo(() => {
+    const all = projects ?? cached ?? []
+    return c.projectIds.length
+      ? c.projectIds.map((id) => all.find((p) => p.id === id)).filter((p) => p !== undefined)
+      : all.slice(0, 3)
+  }, [projects, cached, c.projectIds])
+
+  useEffect(() => {
+    if (projects) saveFeatured(featured)
+  }, [projects, featured])
 
   return (
     <section className="page-x mt-section mx-auto max-w-[1440px]">
@@ -117,7 +125,7 @@ function Featured({ c }: { c: HomeContent['featured'] }) {
           {t.home.viewAll}
         </Link>
       </Reveal>
-      {loading && <Loading label={t.status.loading} />}
+      {loading && !featured.length && <Loading label={t.status.loading} />}
       {!!error && <ErrorState error={error} fallback={t.status.error} />}
       {projects && !featured.length && <p className="text-ink/50">{t.home.noProjects}</p>}
       {!!featured.length && (
